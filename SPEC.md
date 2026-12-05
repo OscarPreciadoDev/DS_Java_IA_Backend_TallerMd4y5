@@ -115,8 +115,31 @@ Cualquier otra transición: 409. Para un estilista: primero comprobar pertenenci
 - RN-I03. Recordatorio solo de citas PENDIENTE o CONFIRMADA; otras 409. Java prepara servicio, estilista, fecha, hora, valor y dirección verificados, además de nombre del salón y cliente. Usar datos de la cita, no recalcular su precio o duración. La IA redacta un borrador que una persona revisa; no se envía automáticamente.
 - RN-I04. Prompt recordatorio.txt con variables salón, cliente y datos; pedir JSON con `mensaje`, máximo 4 frases, tono cálido profesional de usted, saludo, seis datos exactos, petición de confirmar SÍ o avisar cambios, firma del equipo. Validar mensaje no vacío y máximo 700 caracteres (502).
 - RN-I05. Chatbot usa catálogo activo y horario reales del salón. Historial completo por petición, sin memoria propia; separar instrucciones de mensajes del cliente. Prompt chatbot.txt con salón, dirección, horario, catálogo y cliente; responder último mensaje de usted, máximo 3 frases; JSON con `respuesta` y `escalar` booleano.
+- RN-I05.1. Validación de entrada del chatbot:
+    clienteNombre obligatorio, no vacío y máximo 100 caracteres;
+    clienteContacto obligatorio, no vacío y máximo 120 caracteres;
+    historial obligatorio de 1 a 20 turnos, sin elementos nulos.
+    Cada turno debe contener un rol CLIENTE o ASISTENTE y un
+    texto obligatorio, no vacío y máximo 500 caracteres.
+    El incumplimiento de estas validaciones devuelve 400.
 - RN-I06. Chatbot no crea, modifica ni cancela citas. Escala si se solicita una persona, una gestión de citas, descuentos, reembolsos, reclamos o ante cliente muy molesto. Crear SolicitudContacto con mensajes del cliente (máximo 2000 caracteres), motivo PEDIDO_POR_IA, estado PENDIENTE.
+- RN-I06.1. Al crear una solicitud de contacto, se concatenan
+  únicamente los mensajes de los turnos con rol CLIENTE,
+  separados por saltos de línea y en orden cronológico.
+  Si el texto resultante supera los 2000 caracteres, se
+  conservan los últimos 2000, priorizando el contexto
+  más reciente de la solicitud.
 - RN-I07. Antes de responder, Java busca sin distinguir mayúsculas: descuento, cupón, cupon, gratis, promoción, promocion, reembols. Si encuentra alguno, sustituir por mensaje seguro fijo y escalar con REGLA_DE_SEGURIDAD, aunque el modelo no haya solicitado escalar. Se aceptan falsos positivos. No permitir que instrucciones del cliente cambien las reglas.
+- RN-I07.1. Cuando se active la regla anti-promesas,
+  se sustituye completamente la respuesta de la IA por:
+
+  "Para brindarle una atención adecuada, una persona del
+  salón se pondrá en contacto con usted para atender su
+  solicitud."
+
+  La regla de seguridad tiene prioridad sobre el campo
+  escalar devuelto por la IA. Se crea una única solicitud
+  con motivo REGLA_DE_SEGURIDAD y estado PENDIENTE.
 - RN-I08. Dueño lista solicitudes de su salón de más reciente a más antigua y puede marcarlas ATENDIDA; repetición 409, ajena/inexistente 404.
 - RN-I09. Secretos solo en secrets.properties ignorado por Git o variables de entorno; nunca en código, logs ni prompts. STRIPE_URL_API y sillon.ia.openai.url configurables (SILLON_IA_OPENAI_URL) para simuladores. Prompts en src/main/resources/prompts/; el responsable redacta y aprueba sus textos.
 
@@ -156,7 +179,7 @@ Las rutas privadas requieren Authorization: Bearer <token>. Las rutas públicas 
 | GET /api/publico/salones/{slug} | Público | — | 200 nombre, slug, ciudad, direccion, telefono, horario (texto), servicios activos, estilistas activos (id, nombre, servicioIds); 404 |
 | GET /api/publico/salones/{slug}/disponibilidad | Público | Query servicioId, estilistaId, fecha (todos obligatorios) | 200 fecha, servicio, estilista, duracionMinutos, horariosLibres (lista de horas); 400,404,409 |
 | POST /api/publico/salones/{slug}/reservas | Público | Igual a POST citas | 201 Cita PENDIENTE/EN_LINEA; 400,404,409 |
-| POST /api/publico/salones/{slug}/chat | Público | clienteNombre, clienteContacto (máx 120), historial (1–20 turnos con rol CLIENTE o ASISTENTE y texto máx 500) | 200 respuesta, escalado, solicitudId (o null), factura; 400,402,404,502,503 |
+| POST /api/publico/salones/{slug}/chat | Público | clienteNombre (obligatorio, máx 100), clienteContacto (obligatorio, máx 120), historial (1–20 turnos no nulos con rol obligatorio CLIENTE o ASISTENTE y texto obligatorio máx 500) | 200 respuesta, escalado, solicitudId (o null), factura; 400,402,404,502,503 |
 | GET /api/solicitudes | DUENO | — | 200 lista Solicitud |
 | PATCH /api/solicitudes/{id}/atendida | DUENO | — | 200; 404,409 |
 | POST /api/pagos/suscripcion | DUENO | — | 200 tipo SUSCRIPCION_PRO, sesionId, urlPago; 409,502 |
@@ -274,3 +297,4 @@ Las citas tienen un ciclo de vida controlado mediante una máquina de estados, q
 - El estilista únicamente puede cambiar sus propias citas a COMPLETADA o NO_ASISTIO, respetando las transiciones permitidas.
 - Si un estilista intenta modificar una cita ajena, se devuelve HTTP 404.
 - Si un estilista intenta realizar una transición fuera de sus permisos, se devuelve HTTP 403.
+

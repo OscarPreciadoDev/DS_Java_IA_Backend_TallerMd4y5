@@ -4,6 +4,10 @@ import com.devsenior.sillon.cita.CitaService;
 import com.devsenior.sillon.cita.dto.CitaRequest;
 import com.devsenior.sillon.cita.dto.CitaResponse;
 
+import com.devsenior.sillon.chat.ChatbotService;
+import com.devsenior.sillon.chat.dto.ChatRequest;
+import com.devsenior.sillon.chat.dto.ChatResponse;
+
 import com.devsenior.sillon.publico.dto.CatalogoPublicoResponse;
 import com.devsenior.sillon.publico.dto.DisponibilidadResponse;
 
@@ -23,15 +27,18 @@ public class PublicoController {
     private final CatalogoService catalogoService;
     private final DisponibilidadService disponibilidadService;
     private final CitaService citaService;
+    private final ChatbotService chatbotService;
 
     public PublicoController(
             CatalogoService catalogoService,
             DisponibilidadService disponibilidadService,
-            CitaService citaService) {
+            CitaService citaService,
+            ChatbotService chatbotService) {
 
         this.catalogoService = catalogoService;
         this.disponibilidadService = disponibilidadService;
         this.citaService = citaService;
+        this.chatbotService = chatbotService;
     }
 
     // Consultar catálogo público
@@ -76,5 +83,17 @@ public class PublicoController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(citaService.crearReserva(slug, request));
+    }
+
+    // Conversar con el chatbot del salón
+
+    @PostMapping("/{slug}/chat")
+    public ResponseEntity<ChatResponse> conversar(
+            @PathVariable String slug,
+            @Valid @RequestBody ChatRequest request) {
+
+        return ResponseEntity.ok(
+                chatbotService.conversar(slug, request)
+        );
     }
 }

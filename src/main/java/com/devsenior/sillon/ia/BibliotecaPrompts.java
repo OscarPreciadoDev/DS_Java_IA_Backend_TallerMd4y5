@@ -4,12 +4,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 @Component
 public class BibliotecaPrompts {
+
+    private static final Pattern PATRON_VARIABLE =
+            Pattern.compile("\\{\\{([a-zA-Z0-9_]+)\\}\\}");
 
     public String cargar(String nombre) {
 
@@ -22,24 +27,52 @@ public class BibliotecaPrompts {
 
         String prompt = leerArchivo(nombre);
 
-        for (Map.Entry<String, String> variable
-                : variables.entrySet()) {
+        validarPlantilla(nombre, prompt);
 
-            prompt = prompt.replace(
-                    "{{" + variable.getKey() + "}}",
-                    variable.getValue()
+        Matcher matcher = PATRON_VARIABLE.matcher(prompt);
+
+        StringBuilder resultado = new StringBuilder();
+
+        while (matcher.find()) {
+
+            String clave = matcher.group(1);
+
+            String valor = variables.get(clave);
+
+            if (valor == null) {
+
+                throw new IllegalStateException(
+                        "El prompt '" + nombre
+                                + "' tiene variables sin reemplazar"
+                );
+            }
+
+            matcher.appendReplacement(
+                    resultado,
+                    Matcher.quoteReplacement(valor)
             );
         }
 
-        if (prompt.contains("{{")) {
+        matcher.appendTail(resultado);
+
+        return resultado.toString();
+    }
+
+    private void validarPlantilla(
+            String nombre,
+            String prompt) {
+
+        String plantillaSinVariables =
+                PATRON_VARIABLE.matcher(prompt)
+                        .replaceAll("");
+
+        if (plantillaSinVariables.contains("{{")) {
 
             throw new IllegalStateException(
                     "El prompt '" + nombre
                             + "' tiene variables sin reemplazar"
             );
         }
-
-        return prompt;
     }
 
     private String leerArchivo(String nombre) {

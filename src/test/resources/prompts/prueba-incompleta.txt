@@ -1,0 +1,2 @@
+Nombre del salón: {{salon}}
+Nombre del cliente: {{cliente
