@@ -1,0 +1,13 @@
+target/
+.git/
+.github/
+.idea/
+*.iml
+
+secrets.properties
+**/secrets.properties
+
+.env
+.env.*
+**/.env
+**/.env.*
